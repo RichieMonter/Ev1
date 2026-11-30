@@ -186,7 +186,6 @@ class AdminController extends Controller
             'updated_at'       => now(),
         ];
 
-        // Guarda el dato fiscal en todas las columnas fiscales disponibles en customers
         foreach (['fiscal_data', 'fiscal_info', 'tax_id', 'rfc'] as $col) {
             if (Schema::hasColumn('customers', $col)) {
                 $customerData[$col] = $request->fiscal_info;
@@ -230,6 +229,10 @@ class AdminController extends Controller
         $this->ensureFiscalColumn();
 
         $roleName = $this->getRoleName();
+        if (!in_array($roleName, ['Administrator', 'Sales', 'Warehouse', 'Route'])) {
+            abort(403, 'Your assigned role (' . $roleName . ') is not authorized to update orders.');
+        }
+
         $order = DB::table('orders')->where('id', $id)->first();
         if (!$order) {
             abort(404, 'Order not found.');

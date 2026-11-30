@@ -18,24 +18,13 @@
         <form @submit.prevent="checkOrderStatus">
           <div class="input-group">
             <label for="customerNumber">Customer Number</label>
-            <input
-              id="customerNumber"
-              v-model.trim="customerNumber"
-              type="text"
-              placeholder="e.g., 1"
-              required
-            />
+            <input id="customerNumber" v-model.trim="customerNumber" type="text" placeholder="e.g., 1" required />
           </div>
 
           <div class="input-group">
             <label for="invoiceNumber">Invoice Number</label>
-            <input
-              id="invoiceNumber"
-              v-model.trim="invoiceNumber"
-              type="text"
-              placeholder="e.g., INV-2026-001"
-              required
-            />
+            <input id="invoiceNumber" v-model.trim="invoiceNumber" type="text" placeholder="e.g., INV-2026-001"
+              required />
           </div>
 
           <button type="submit" class="btn-submit" :disabled="loading">
@@ -100,6 +89,12 @@ const loading = ref(false);
 const checkOrderStatus = async () => {
   errorMessage.value = '';
   orderResult.value = null;
+
+  if (!customerNumber.value || !invoiceNumber.value) {
+    errorMessage.value = 'Please enter both a valid Customer Number and an Invoice Number before searching.';
+    return;
+  }
+
   loading.value = true;
 
   try {
@@ -111,8 +106,30 @@ const checkOrderStatus = async () => {
     });
     orderResult.value = response.data;
   } catch (error) {
-    errorMessage.value =
-      'No order found matching that Customer Number and Invoice Number. Please verify your details and try again.';
+    if (error.response) {
+      const status = error.response.status;
+      if (status === 404) {
+        errorMessage.value =
+          'No active order was found matching that Customer Number and Invoice Number. Please verify your details and try again.';
+      } else if (status === 422) {
+        errorMessage.value =
+          error.response.data?.message ||
+          'The search parameters provided are invalid. Please check the Customer Number and Invoice Number format.';
+      } else if (status >= 500) {
+        errorMessage.value =
+          'A server error occurred while retrieving your order status. Please try again in a moment.';
+      } else {
+        errorMessage.value =
+          error.response.data?.message ||
+          'Unable to complete your order search. Please verify your request and try again.';
+      }
+    } else if (error.request) {
+      errorMessage.value =
+        'Network error: could not reach the server. Please check your connection and try again.';
+    } else {
+      errorMessage.value =
+        'An unexpected error occurred while searching for your order. Please try again.';
+    }
   } finally {
     loading.value = false;
   }

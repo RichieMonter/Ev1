@@ -32,13 +32,15 @@ class OrderController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'invoice_number' => 'required|string|unique:orders',
-            'customer_number' => 'required|exists:customers,id',
-            'created_by_user_id' => 'required|exists:users,id',
-            'order_date' => 'required|date',
-            'notes' => 'nullable|string',
-            'current_status' => 'required|string'
+            'invoice_number'     => 'required|string|max:100|unique:orders,invoice_number',
+            'customer_number'    => 'required|integer|exists:customers,id',
+            'created_by_user_id' => 'nullable|integer|exists:users,id',
+            'order_date'         => 'required|date',
+            'notes'              => 'nullable|string',
         ]);
+
+        $validated['current_status'] = 'Ordered';
+        $validated['created_by_user_id'] = $validated['created_by_user_id'] ?? (auth()->id() ?? 1);
 
         $order = Order::create($validated);
         return response()->json($order, 201);
@@ -48,7 +50,16 @@ class OrderController extends Controller
     public function update(Request $request, $id)
     {
         $order = Order::findOrFail($id);
-        $order->update($request->all());
+
+        $validated = $request->validate([
+            'invoice_number'  => 'sometimes|required|string|max:100|unique:orders,invoice_number,' . $order->id,
+            'customer_number' => 'sometimes|required|integer|exists:customers,id',
+            'order_date'      => 'sometimes|required|date',
+            'notes'           => 'nullable|string',
+            'current_status'  => 'sometimes|required|string|in:Ordered,In process,In route,Delivered',
+        ]);
+
+        $order->update($validated);
         return response()->json($order, 200);
     }
 
